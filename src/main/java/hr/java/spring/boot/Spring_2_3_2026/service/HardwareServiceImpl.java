@@ -4,6 +4,8 @@ import hr.java.spring.boot.Spring_2_3_2026.domain.Hardware;
 import hr.java.spring.boot.Spring_2_3_2026.domain.Type;
 import hr.java.spring.boot.Spring_2_3_2026.dto.HardwareDTO;
 import hr.java.spring.boot.Spring_2_3_2026.repository.HardwareRepository;
+import hr.java.spring.boot.Spring_2_3_2026.repository.SpringDataHardwareRepository;
+import hr.java.spring.boot.Spring_2_3_2026.repository.SpringDataTypeRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,29 +15,38 @@ import java.util.Optional;
 @Service
 @AllArgsConstructor
 public class HardwareServiceImpl implements HardwareService{
-    private HardwareRepository hardwareRepository;
+//    private HardwareRepository hardwareRepository;
+    private SpringDataHardwareRepository hardwareRepository;
+    private SpringDataTypeRepository typeRepository;
 
     @Override
     public List<HardwareDTO> getAllHardware() {
-        return hardwareRepository.getAllHardware().stream().map(this::convertHardwareToHardwareDTO).toList();
+        return hardwareRepository.findAll().stream().map(this::convertHardwareToHardwareDTO).toList();
     }
 
     @Override
     public List<HardwareDTO> getHardwareByCode(String hardwareCode) {
-        return hardwareRepository.getHardwareByCode(hardwareCode).stream().map(this::convertHardwareToHardwareDTO).toList();
+        return hardwareRepository.findByCode(hardwareCode).stream().map(this::convertHardwareToHardwareDTO).toList();
     }
 
     @Override
     public Integer saveNewHardware(HardwareDTO hardware) {
-        return hardwareRepository.saveNewHardware(convertHardwareDtoToHardware(hardware));
+        return hardwareRepository.save(convertHardwareDtoToHardware(hardware)).getId();
     }
 
     @Override
     public Optional<HardwareDTO> updateHardware(HardwareDTO hardwareDTO, Integer id) {
-        Optional<Hardware> updatedHardwareOptional = hardwareRepository.updateHardware(convertHardwareDtoToHardware(hardwareDTO), id);
+        Optional<Hardware> hardwareToUpdate = hardwareRepository.findById(id);
 
-        if (updatedHardwareOptional.isPresent()) {
-            return Optional.of(convertHardwareToHardwareDTO(updatedHardwareOptional.get()));
+        if (hardwareToUpdate.isPresent()) {
+            Hardware hardware = hardwareToUpdate.get();
+            hardware.setName(hardware.getName());
+            hardware.setCode(hardwareDTO.getHardwareCode());
+            hardware.setPrice(hardwareDTO.getHardwarePrice());
+            hardware.setType(typeRepository.findByName(hardwareDTO.getTypeName()));
+            hardware.setStock(hardwareDTO.getHardwareStock());
+            Hardware updatedHardware = hardwareRepository.save(hardware);
+            return Optional.of(convertHardwareToHardwareDTO(updatedHardware));
         }
 
         return Optional.empty();
@@ -43,12 +54,17 @@ public class HardwareServiceImpl implements HardwareService{
 
     @Override
     public boolean hardwareByIdExists(Integer id) {
-        return hardwareRepository.hardwareByIdExists(id);
+        return hardwareRepository.findById(id).isPresent();
     }
 
     @Override
     public boolean deleteHardwareById(Integer id) {
-        return hardwareRepository.deleteHardwareById(id);
+        if (hardwareByIdExists(id)){
+            hardwareRepository.deleteById(id);
+            return true;
+        } else {
+            return false;
+        }
     }
 
     private HardwareDTO convertHardwareToHardwareDTO(Hardware hardware) {
@@ -57,12 +73,16 @@ public class HardwareServiceImpl implements HardwareService{
     }
 
     private Hardware convertHardwareDtoToHardware (HardwareDTO hardwareDTO) {
-        Integer latestID =
-                hardwareRepository.getAllHardware().stream()
-                        .max((a1, a2) -> a1.getId().compareTo(a2.getId()))
-                        .get().getId();
-
-        return new Hardware(latestID + 1, hardwareDTO.getHardwareName(), hardwareDTO.getHardwareCode(),
-                hardwareDTO.getHardwarePrice(), Type.valueOf(hardwareDTO.getTypeName()), hardwareDTO.getHardwareStock());
+        Hardware hardware = new Hardware();
+        hardware.setName(hardwareDTO.getHardwareName());
+        hardware.setCode(hardwareDTO.getHardwareCode());
+        hardware.setPrice(hardwareDTO.getHardwarePrice());
+        Type type = typeRepository.findByName(hardwareDTO.getTypeName());
+        if (type == null) {
+            throw  new IllegalArgumentException("Type with name '" + hardwareDTO.getTypeName() + "' not found.");
+        }
+        hardware.setType(type);
+        hardware.setStock(hardwareDTO.getHardwareStock());
+        return hardware;
     }
 }

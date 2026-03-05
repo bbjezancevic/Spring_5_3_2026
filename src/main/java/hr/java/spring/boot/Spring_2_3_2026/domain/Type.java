@@ -1,18 +1,20 @@
 package hr.java.spring.boot.Spring_2_3_2026.domain;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Getter
 @AllArgsConstructor
-public enum Type {
-    CPU(1, "CPU"),
-    GPU(2, "GPU"),
-    MBO(3, "MBO"),
-    RAM(4, "RAM"),
-    STORAGE(5, "STORAGE"),
-    OTHER(6, "OTHER");
-
-    private final Integer id;
-    private final String name;
+@NoArgsConstructor
+@Entity
+public class Type {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+    private String name;
 }
